@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {db,user,body,clean,fail,send,handle,notice} from "./_lib/communications.js";
+import {history,ownerMail} from "./_lib/owner-mail.js";
 export default async function handler(req,res){try{
  if(!["GET","POST"].includes(req.method))throw fail(405,"Method not allowed.");
  const sql=db(),u=await user(req,sql),[owner]=await sql`SELECT 1 AS allowed FROM zuzify_comms.hub_owners WHERE user_id=${u.id}`;
@@ -7,6 +8,7 @@ export default async function handler(req,res){try{
  if(!u.verified)throw fail(403,"Verify your account email before accessing owner controls.");
  if(req.method==="POST"){
  const b=body(req);
+ if(b.action==="send-email")return send(res,200,await ownerMail(sql,u,b));
  if(b.action==="visibility"){
  const domain=clean(b.domain,253);if(typeof b.visible!=="boolean")throw fail(400,"Invalid visibility.");
  await sql`UPDATE zuzify_comms.directory SET visible=${b.visible},updated_at=now() WHERE domain=${domain}`;
@@ -25,6 +27,7 @@ export default async function handler(req,res){try{
  }else throw fail(400,"Unknown action.");
  return send(res,200,{ok:true});
  }
+ if(req.query?.mail==="1")return send(res,200,{configured:Boolean(process.env.RESEND_API_KEY),messages:await history(sql,u)});
  if(req.query?.access==="1")return send(res,200,{owner:true});
  const offset=Number(req.query?.offset||0);if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)throw fail(400,"Invalid page.");
  const [sites,accounts,tickets,counts]=await Promise.all([
