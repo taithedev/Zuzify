@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import "./websites.css";
 import {Link,useSearchParams} from "react-router-dom";
 import {ArrowUpRight,Bell,LifeBuoy} from "lucide-react";
-type Site={domain:string;title:string;category:"owned"|"hosted"};
+import {parseDirectory,type Site} from "./directoryData";
 export function Websites(){const [sites,setSites]=useState<Site[]|null>(null),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
 const [params,setParams]=useSearchParams();
 const query=params.get("q")||"";
@@ -16,9 +16,7 @@ useEffect(()=>{
   void fetch("/api/directory",{cache:"no-store",signal:controller.signal})
     .then(async response=>{
       if(!response.ok)throw new Error("Directory unavailable.");
-      const data=await response.json() as {sites?:unknown};
-      if(!Array.isArray(data.sites))throw new Error("Invalid directory response.");
-      return data.sites;
+      return parseDirectory(await response.json());
     })
     .then(data=>{if(active)setSites(data)})
     .catch(()=>{if(active)setError("The directory is temporarily unavailable.")})
